@@ -2,20 +2,48 @@
 
 ## Architecture Overview
 
-This is a **Flask-based webhook service** designed for Google Cloud Run deployment that handles Google Drive synchronization through webhook notifications. The service follows a **three-layer pattern**:
+This is a **Flask-based webhook service** designed for Google Cloud Run deployment that handles Google Drive synchronization through webhook notifications. The service follows a **modular blueprint architecture**:
 
 - **Entry Point**: `main.py` - Configures logging and starts the Flask app
-- **Application Layer**: `src/app.py` - Defines webhook routes with secret-based authentication
-- **Processing Layer**: `src/processors.py` - Contains business logic for handling Drive events (currently stub implementations)
+- **Application Factory**: `src/app.py` - Creates Flask app and registers blueprints
+- **Blueprint Organization**: `src/blueprints/` - Modular route organization:
+  - `main.py` - Health checks and basic endpoints
+  - `auth.py` - Google OAuth2 authentication flow
+  - `drive.py` - Google Drive API operations
+  - `webhooks.py` - Webhook endpoints with secret validation
+- **Service Layer**: `src/drive_service.py` - Google Drive API integration (singleton pattern)
+- **Processing Layer**: `src/processors.py` - Business logic for handling Drive events (currently stub implementations)
 
 ## Key Patterns & Conventions
 
-### Webhook Authentication Pattern
-All webhook endpoints require `X-Webhook-Secret` header validation:
+### Blueprint Architecture Pattern
+Routes are organized into functional blueprints with URL prefixes:
 ```python
-request_secret = request.headers.get('X-Webhook-Secret')
-if request_secret != WEBHOOK_SECRET:
-    return jsonify({'error': 'Unauthorized'}), 401
+# src/app.py - Registration pattern
+app.register_blueprint(main_bp)           # / (health checks)
+app.register_blueprint(auth_bp)            # /auth/* (OAuth flow)
+app.register_blueprint(drive_bp)           # /drive/* (API operations)
+app.register_blueprint(webhook_bp)         # /webhook/* (webhooks)
+```
+
+### Webhook Authentication Pattern
+All webhook endpoints use shared secret verification:
+```python
+# src/blueprints/webhooks.py - Standard pattern
+def verify_webhook_secret():
+    request_secret = request.headers.get('X-Webhook-Secret')
+    if request_secret != WEBHOOK_SECRET:
+        return False
+    return True
+```
+
+### Google Drive Service Singleton
+The `drive_service` module provides a singleton service instance:
+```python
+# src/drive_service.py - Access pattern
+from ..drive_service import drive_service
+if not drive_service.is_authenticated():
+    return jsonify({'error': 'Not authenticated'}), 401
 ```
 
 ### Response Structure Convention
@@ -32,7 +60,8 @@ return jsonify({
 - Uses `python-dotenv` for local development
 - All config centralized in `src/config.py`
 - Default values provided for all environment variables
-- Google Drive API credentials prepared but not yet implemented
+- Google Drive API credentials loaded from `credentials/tokens.json`
+- OAuth2 flow implemented with configurable redirect URI
 
 ## Development Workflow
 
@@ -68,17 +97,21 @@ Expected payload structures are documented in processors but not fully implement
 
 ## Current Implementation Status
 
-⚠️ **This is a POC** - Core Google Drive API integration is not implemented:
+⚠️ **This is a POC** - Core Google Drive API integration is partially implemented:
+- OAuth2 authentication flow is complete (`src/blueprints/auth.py`)
+- Drive service singleton pattern with credential management (`src/drive_service.py`)
+- Webhook watch creation and file info endpoints implemented
 - Processors return mock data with `status: 'queued'`
-- Actual sync operations are TODO comments
-- Authentication with Google Drive API is prepared but not connected
+- Actual sync operations are TODO comments in processors
 
 ## Adding New Features
 
-1. **New Webhook Endpoints**: Add to `src/app.py` with authentication pattern
+1. **New Webhook Endpoints**: Add to appropriate blueprint in `src/blueprints/` with authentication pattern
 2. **Processing Logic**: Implement in `src/processors.py` with proper error handling
-3. **Configuration**: Add environment variables to `src/config.py`
-4. **Tests**: Follow integration test pattern in `tests/test_webhooks.py`
+3. **Authentication Routes**: Add to `src/blueprints/auth.py` for OAuth flows
+4. **Drive API Operations**: Add to `src/blueprints/drive.py` with service layer calls
+5. **Configuration**: Add environment variables to `src/config.py`
+6. **Tests**: Follow integration test pattern in `tests/test_webhooks.py`
 
 ## Essential Commands
 
