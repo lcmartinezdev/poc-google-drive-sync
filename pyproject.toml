@@ -39,7 +39,7 @@ addopts = [
 ]
 markers = [
     "unit: Unit tests",
-    "integration: Integration tests", 
+    "integration: Integration tests",
     "webhook: Webhook endpoint tests",
     "auth: Authentication tests",
     "slow: Slow running tests"
