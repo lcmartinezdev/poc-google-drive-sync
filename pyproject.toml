@@ -1,9 +1,46 @@
 [project]
 name = "poc-google-drive-sync"
 version = "0.1.0"
-description = "Add your description here"
+description = "Google Drive synchronization webhook service"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "flask>=3.0.0",
+    "python-dotenv>=1.0.0",
     "requests>=2.32.5",
+    "gunicorn>=21.2.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py", "*_test.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    "-v",
+    "--tb=short",
+    "--strict-markers",
+    "--strict-config",
+    "--color=yes"
+]
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests", 
+    "webhook: Webhook endpoint tests",
+    "auth: Authentication tests",
+    "slow: Slow running tests"
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning"
 ]
