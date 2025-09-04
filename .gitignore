@@ -6,7 +6,25 @@ dist/
 wheels/
 *.egg-info
 .pytest_cache/
+
 # Virtual environments
 .venv
+
 # Environment variables file
 .env
+
+# Credentials and sensitive files
+credentials/*.json
+credentials/*.key
+*.pem
+tokens.json
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
