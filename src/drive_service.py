@@ -14,7 +14,6 @@ from googleapiclient.errors import HttpError
 from .config import (
     GOOGLE_DRIVE_CLIENT_ID,
     GOOGLE_DRIVE_CLIENT_SECRET,
-    GOOGLE_DRIVE_REDIRECT_URI,
     WEBHOOK_DOMAIN,
     WEBHOOK_ENDPOINT
 )
@@ -58,26 +57,29 @@ class GoogleDriveService:
     def _save_credentials(self):
         """Save credentials to file"""
         try:
-            with open('credentials/tokens.json', 'w') as token_file:
-                token_file.write(self.credentials.to_json())
+            if self.credentials:
+                with open('credentials/tokens.json', 'w') as token_file:
+                    token_file.write(self.credentials.to_json())
+                logger.info("Credentials saved successfully")
         except Exception as e:
             logger.error(f"Error saving credentials: {e}")
 
     def get_authorization_url(self) -> str:
-        """Get OAuth2 authorization URL"""
+        """Get OAuth2 authorization URL for desktop application"""
         flow = Flow.from_client_config(
             {
-                "web": {
+                "installed": {  # Changed from "web" to "installed" for desktop app
                     "client_id": GOOGLE_DRIVE_CLIENT_ID,
                     "client_secret": GOOGLE_DRIVE_CLIENT_SECRET,
                     "auth_uri": "https://accounts.google.com/o/oauth2/auth",
                     "token_uri": "https://oauth2.googleapis.com/token",
-                    "redirect_uris": [GOOGLE_DRIVE_REDIRECT_URI]
+                    "redirect_uris": ["http://localhost:8080/auth/callback"]
                 }
             },
             scopes=SCOPES
         )
-        flow.redirect_uri = GOOGLE_DRIVE_REDIRECT_URI
+        # Use proper callback endpoint for desktop applications
+        flow.redirect_uri = 'http://localhost:8080/auth/callback'
 
         authorization_url, _ = flow.authorization_url(
             access_type='offline',
@@ -87,21 +89,22 @@ class GoogleDriveService:
         return authorization_url
 
     def handle_oauth_callback(self, authorization_code: str) -> bool:
-        """Handle OAuth2 callback and store credentials"""
+        """Handle OAuth2 callback for desktop application and store credentials"""
         try:
             flow = Flow.from_client_config(
                 {
-                    "web": {
+                    "installed": {  # Changed from "web" to "installed" for desktop app
                         "client_id": GOOGLE_DRIVE_CLIENT_ID,
                         "client_secret": GOOGLE_DRIVE_CLIENT_SECRET,
                         "auth_uri": "https://accounts.google.com/o/oauth2/auth",
                         "token_uri": "https://oauth2.googleapis.com/token",
-                        "redirect_uris": [GOOGLE_DRIVE_REDIRECT_URI]
+                        "redirect_uris": ["http://localhost:8080/auth/callback"]
                     }
                 },
                 scopes=SCOPES
             )
-            flow.redirect_uri = GOOGLE_DRIVE_REDIRECT_URI
+            # Use proper callback endpoint for desktop applications
+            flow.redirect_uri = 'http://localhost:8080/auth/callback'
 
             # Exchange authorization code for credentials
             flow.fetch_token(code=authorization_code)
@@ -120,7 +123,9 @@ class GoogleDriveService:
 
     def is_authenticated(self) -> bool:
         """Check if service is authenticated"""
-        return self.service is not None and self.credentials and self.credentials.valid
+        return (self.service is not None and
+                self.credentials is not None and
+                self.credentials.valid)
 
     def create_webhook_watch(self, folder_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
         """Create a webhook watch for Drive changes"""

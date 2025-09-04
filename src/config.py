@@ -15,7 +15,7 @@ LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO')
 # Google Drive API Configuration (to be added later)
 GOOGLE_DRIVE_CLIENT_ID = os.getenv('GOOGLE_DRIVE_CLIENT_ID')
 GOOGLE_DRIVE_CLIENT_SECRET = os.getenv('GOOGLE_DRIVE_CLIENT_SECRET')
-GOOGLE_DRIVE_REDIRECT_URI = os.getenv('GOOGLE_DRIVE_REDIRECT_URI', 'http://localhost:8080/auth/callback')
+# No redirect URI needed for desktop app - uses out-of-band flow
 
 # Webhook Configuration
 WEBHOOK_DOMAIN = os.getenv('WEBHOOK_DOMAIN', 'localhost:8080')

@@ -8,10 +8,10 @@
 # https://cloud.google.com/sdk/docs/install
 
 # Create a new project
-gcloud projects create poc-google-drive-sync --name="Google Drive Sync POC"
+gcloud projects create poc-drive-sync --name="Google Drive Sync POC"
 
 # Set as active project
-gcloud config set project poc-google-drive-sync
+gcloud config set project poc-drive-sync
 
 # Enable billing (required for APIs)
 # Go to: https://console.cloud.google.com/billing
@@ -49,7 +49,7 @@ gcloud iam service-accounts list --filter="drive-sync-webhook"
 ```bash
 # Download JSON key file
 gcloud iam service-accounts keys create credentials/service-account-key.json \
-    --iam-account=drive-sync-webhook@poc-google-drive-sync.iam.gserviceaccount.com
+    --iam-account=drive-sync-webhook@poc-drive-sync.iam.gserviceaccount.com
 ```
 
 ### 2.3 Grant Necessary Permissions
@@ -58,8 +58,8 @@ gcloud iam service-accounts keys create credentials/service-account-key.json \
 # Service account is mainly for GCP services, not user Drive access
 
 # Grant Cloud Run permissions
-gcloud projects add-iam-policy-binding poc-google-drive-sync \
-    --member="serviceAccount:drive-sync-webhook@poc-google-drive-sync.iam.gserviceaccount.com" \
+gcloud projects add-iam-policy-binding poc-drive-sync \
+    --member="serviceAccount:drive-sync-webhook@poc-drive-sync.iam.gserviceaccount.com" \
     --role="roles/run.invoker"
 ```
 
@@ -69,21 +69,79 @@ gcloud projects add-iam-policy-binding poc-google-drive-sync \
 1. Go to [Google Cloud Console](https://console.cloud.google.com/)
 2. Navigate to **APIs & Services > Credentials**
 3. Click **Create Credentials > OAuth client ID**
-4. Select **Web application**
-5. Add authorized redirect URIs:
-   - `http://localhost:8080/auth/callback` (for local testing)
-   - `https://your-app-url.com/auth/callback` (for production)
+4. Select **Desktop application**
+5. Name it "Google Drive Sync Service"
 6. Download the JSON file as `credentials/oauth2-credentials.json`
 
-### 3.2 Configure OAuth2 Scopes
-Required scopes for Drive webhooks:
-- `https://www.googleapis.com/auth/drive.readonly`
-- `https://www.googleapis.com/auth/drive.metadata.readonly`
-- `https://www.googleapis.com/auth/drive.file`
+**Important**: Even though this is a "Desktop application", Google requires localhost redirect URIs instead of the deprecated out-of-band (OOB) flow. The service will automatically handle the localhost redirect internally.
 
-## Step 4: Set Up Domain Verification (Required for Webhooks)
+**Why Desktop Application?**
+- This is a backend service without a web interface for users
+- Simpler authentication flow compared to web applications
+- Better security model for server-to-server operations
+- Uses localhost redirect instead of public domains
 
-### 4.1 Verify Domain Ownership
+### 3.2 OAuth2 Scopes (No Configuration Needed)
+**Important**: For Desktop applications, scopes are defined in the application code, not in the Google Cloud Console.
+
+The required scopes are already configured in `src/drive_service.py`:
+```python
+SCOPES = [
+    'https://www.googleapis.com/auth/drive.readonly',
+    'https://www.googleapis.com/auth/drive.metadata.readonly',
+    'https://www.googleapis.com/auth/drive.file'
+]
+```
+
+**What each scope allows:**
+- `drive.readonly` - Read access to all Drive files
+- `drive.metadata.readonly` - Read access to file metadata
+- `drive.file` - Full access to files created by the application
+
+**Note**: Unlike Web applications, Desktop applications don't pre-configure scopes in the Google Cloud Console. The scopes are requested during the OAuth2 flow when users authorize the application.
+
+## Step 4: Initial Authentication Setup
+
+### 4.1 One-Time Authentication Process
+**IMPORTANT**: Before running authentication, ensure you have:
+1. Created OAuth2 Desktop application credentials (Step 3.1)
+2. Downloaded the credentials JSON file to `credentials/oauth2-credentials.json`
+3. Set the environment variables with your actual client ID and secret
+
+```bash
+# First, set up your environment variables with actual values
+# Edit .env file or export them:
+export GOOGLE_DRIVE_CLIENT_ID="your-actual-client-id.googleusercontent.com"
+export GOOGLE_DRIVE_CLIENT_SECRET="your-actual-client-secret"
+
+# Run the service locally for initial authentication
+uv run python main.py
+
+# In another terminal, trigger the authentication flow
+curl -X POST http://localhost:8080/auth/setup
+
+# The response will include an auth_url - visit it in your browser
+# Google will automatically redirect to http://localhost:8080/auth/callback
+# The authentication will complete automatically - no need to copy codes manually!
+# You'll see a success message in your browser when complete.
+```
+
+### 4.2 Verify Authentication
+```bash
+# Check authentication status
+curl http://localhost:8080/auth/status
+
+# Should return: {"authenticated": true, "service": "google-drive-sync-webhook"}
+```
+
+### 4.3 Token Storage
+- Tokens are automatically saved to `credentials/tokens.json`
+- The service will automatically refresh tokens as needed
+- Keep this file secure and include it in your deployment
+
+## Step 5: Set Up Domain Verification (Required for Webhooks)
+
+### 5.1 Verify Domain Ownership
 1. Go to [Google Search Console](https://search.google.com/search-console/)
 2. Add your domain property
 3. Verify ownership using one of the methods:
@@ -93,12 +151,12 @@ Required scopes for Drive webhooks:
    - Google Analytics
    - Google Tag Manager
 
-### 4.2 Add Domain to Google Cloud Project
+### 5.2 Add Domain to Google Cloud Project
 1. Go to **APIs & Services > Domain verification**
 2. Add your verified domain
 3. This allows your domain to receive webhook notifications
 
-## Step 5: Configure Environment Variables
+## Step 6: Configure Environment Variables
 
 Create a `.env` file with the following variables:
 
@@ -112,7 +170,6 @@ LOG_LEVEL=INFO
 # Google Drive API Configuration
 GOOGLE_DRIVE_CLIENT_ID=your-oauth2-client-id
 GOOGLE_DRIVE_CLIENT_SECRET=your-oauth2-client-secret
-GOOGLE_DRIVE_REDIRECT_URI=http://localhost:8080/auth/callback
 
 # Service Account (for GCP services)
 GOOGLE_APPLICATION_CREDENTIALS=credentials/service-account-key.json
@@ -126,9 +183,19 @@ PUBSUB_TOPIC=drive-webhook-notifications
 PUBSUB_SUBSCRIPTION=drive-webhook-processor
 ```
 
-## Step 6: Test Locally
+## Step 7: Test Locally
 
-### 6.1 Install ngrok for Local Testing
+### 7.1 Initial Authentication
+```bash
+# Start your Flask app
+uv run python main.py
+
+# In another terminal, trigger initial authentication
+curl -X POST http://localhost:8080/auth/setup
+# Follow the URL and authorization process
+```
+
+### 7.2 Install ngrok for Webhook Testing
 ```bash
 # Install ngrok to expose local server
 brew install ngrok  # On macOS
@@ -141,35 +208,43 @@ make run
 ngrok http 8080
 ```
 
-### 6.2 Update Webhook URLs
+### 7.3 Update Webhook URLs
 Use the ngrok URL (e.g., `https://abc123.ngrok.io`) as your webhook endpoint during testing.
 
-### 6.3 Test Authentication Flow
-1. Visit `http://localhost:8080/auth/login`
-2. Complete OAuth2 flow
-3. Verify you receive access tokens
+### 7.4 Test Authentication Status
+```bash
+# Check authentication status
+curl http://localhost:8080/auth/status
+```
 
-### 6.4 Set Up Drive Watch
+### 7.5 Set Up Drive Watch
 1. Use the Google Drive API to create a watch request
 2. Point to your ngrok webhook URL
 3. Test file changes in Google Drive
 
-## Step 7: Deploy to Cloud Run
+## Step 8: Deploy to Cloud Run
 
-### 7.1 Build and Deploy
+### 8.1 Prepare Credentials for Deployment
+```bash
+# Ensure your tokens.json file is included in the container
+# Add to your Dockerfile if not already present:
+# COPY credentials/tokens.json /app/credentials/tokens.json
+```
+
+### 8.2 Build and Deploy
 ```bash
 # Build container
 make docker-build
 
 # Tag for GCP
-docker tag google-drive-sync-webhook gcr.io/poc-google-drive-sync/google-drive-sync-webhook
+docker tag google-drive-sync-webhook gcr.io/poc-drive-sync/google-drive-sync-webhook
 
 # Push to Container Registry
-docker push gcr.io/poc-google-drive-sync/google-drive-sync-webhook
+docker push gcr.io/poc-drive-sync/google-drive-sync-webhook
 
 # Deploy to Cloud Run
 gcloud run deploy google-drive-sync-webhook \
-    --image gcr.io/poc-google-drive-sync/google-drive-sync-webhook \
+    --image gcr.io/poc-drive-sync/google-drive-sync-webhook \
     --platform managed \
     --region us-central1 \
     --allow-unauthenticated \
@@ -188,8 +263,55 @@ gcloud run deploy google-drive-sync-webhook \
 ## Troubleshooting
 
 ### Common Issues:
-1. **Domain not verified**: Webhooks will fail
-2. **Invalid OAuth2 setup**: Check redirect URIs
-3. **Missing scopes**: Ensure proper Drive API permissions
-4. **Network issues**: Use ngrok for local testing
-5. **Token expiration**: Implement proper token refresh logic
+
+#### 1. "Error 400: invalid_request" - OOB flow blocked
+**Cause**: Google has deprecated the out-of-band (OOB) OAuth2 flow
+
+**Solution**: This is already fixed in the current implementation using localhost redirect. If you see this error:
+- Ensure you're using the latest code
+- The service now uses `http://localhost:8080` redirect instead of `urn:ietf:wg:oauth:2.0:oob`
+
+#### 2. "Error 401: invalid_client" or "OAuth client was not found"
+**Cause**: Missing or incorrect OAuth2 client credentials
+
+**Solution**:
+```bash
+# Check if your .env file has the correct values:
+cat .env | grep GOOGLE_DRIVE
+
+# Should show:
+# GOOGLE_DRIVE_CLIENT_ID=your-actual-client-id.googleusercontent.com
+# GOOGLE_DRIVE_CLIENT_SECRET=your-actual-client-secret
+
+# If missing, add them to .env file:
+echo "GOOGLE_DRIVE_CLIENT_ID=your-client-id-here" >> .env
+echo "GOOGLE_DRIVE_CLIENT_SECRET=your-client-secret-here" >> .env
+
+# Restart the service after updating .env
+```
+
+**Verify your OAuth2 setup**:
+1. Go to [Google Cloud Console > APIs & Services > Credentials](https://console.cloud.google.com/apis/credentials)
+2. Find your "Desktop application" OAuth 2.0 Client
+3. Copy the Client ID and Client secret
+4. Ensure they match your .env file values
+
+#### 2. Domain not verified
+**Issue**: Webhooks will fail
+**Solution**: Complete Step 5 (Domain Verification)
+
+#### 3. Invalid OAuth2 setup
+**Issue**: Check redirect URIs
+**Solution**: Ensure you selected "Desktop application" (not Web application)
+
+#### 4. Missing scopes
+**Issue**: Ensure proper Drive API permissions
+**Solution**: Scopes are defined in code, no action needed
+
+#### 5. Network issues
+**Issue**: Use ngrok for local testing
+**Solution**: Follow Step 7.2
+
+#### 6. Token expiration
+**Issue**: Implement proper token refresh logic
+**Solution**: Tokens auto-refresh, ensure `credentials/tokens.json` is writable
