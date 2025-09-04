@@ -195,17 +195,36 @@ curl -X POST http://localhost:8080/auth/setup
 # Follow the URL and authorization process
 ```
 
-### 7.2 Install ngrok for Webhook Testing
+### 7.2 Set Up HTTPS for Webhook Testing (Required!)
+
+**Important**: Google Drive webhooks require HTTPS URLs. You have several options:
+
+#### Option A: Use ngrok (Requires free account)
 ```bash
-# Install ngrok to expose local server
-brew install ngrok  # On macOS
-# or download from https://ngrok.com/
+# 1. Sign up for free ngrok account: https://dashboard.ngrok.com/signup
+# 2. Install your authtoken (get from ngrok dashboard):
+ngrok config add-authtoken your-authtoken-here
 
-# Start your Flask app
-make run
-
-# In another terminal, expose it publicly
+# 3. Expose your local service with HTTPS:
 ngrok http 8080
+
+# 4. Copy the HTTPS URL (e.g., https://abc123.ngrok.io)
+# 5. Update your environment variables:
+export WEBHOOK_DOMAIN=abc123.ngrok.io
+export WEBHOOK_ENDPOINT=https://abc123.ngrok.io/webhook/drive
+```
+
+#### Option B: Deploy to Cloud Run (Production ready)
+```bash
+# Follow Step 8 to deploy to Google Cloud Run
+# This provides a permanent HTTPS URL
+```
+
+#### Option C: Use a different tunnel service
+```bash
+# Alternative: Use serveo (no signup required)
+ssh -R 80:localhost:8080 serveo.net
+# This will give you an HTTPS URL like https://xyz.serveo.net
 ```
 
 ### 7.3 Update Webhook URLs
@@ -300,7 +319,32 @@ echo "GOOGLE_DRIVE_CLIENT_SECRET=your-client-secret-here" >> .env
 **Issue**: Webhooks will fail
 **Solution**: Complete Step 5 (Domain Verification)
 
-#### 3. Invalid OAuth2 setup
+#### 3. "WebHook callback must be HTTPS" error
+**Cause**: Google Drive webhooks require HTTPS URLs, not HTTP localhost
+
+**Solution**: Use one of these methods:
+```bash
+# Method 1: Use ngrok (requires free account)
+ngrok config add-authtoken your-token
+ngrok http 8080
+# Use the https:// URL from ngrok output
+
+# Method 2: Use serveo (no signup)
+ssh -R 80:localhost:8080 serveo.net
+# Use the https:// URL from serveo output
+
+# Method 3: Deploy to Cloud Run (production)
+# Follow Step 8 deployment instructions
+```
+
+**Update your webhook endpoint**:
+```bash
+# Update environment variables with your HTTPS URL:
+export WEBHOOK_ENDPOINT=https://your-tunnel-url.com/webhook/drive
+# Restart the service after updating
+```
+
+#### 4. Invalid OAuth2 setup
 **Issue**: Check redirect URIs
 **Solution**: Ensure you selected "Desktop application" (not Web application)
 

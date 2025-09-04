@@ -1,6 +1,7 @@
 """
 Flask application factory with blueprint organization
 """
+
 import logging
 from flask import Flask
 
@@ -11,6 +12,7 @@ from .blueprints.drive import drive_bp
 from .blueprints.webhooks import webhook_bp
 
 logger = logging.getLogger(__name__)
+
 
 def create_app():
     """Create and configure the Flask application"""

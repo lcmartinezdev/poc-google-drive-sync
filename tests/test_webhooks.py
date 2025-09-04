@@ -11,6 +11,7 @@ from src.config import APP_NAME, APP_VERSION
 BASE_URL = "http://localhost:8080"
 WEBHOOK_SECRET = "your-super-secret-webhook-key-change-this"
 
+
 class TestWebhookService:
     """Test class for webhook service endpoints"""
 
@@ -19,7 +20,7 @@ class TestWebhookService:
         """Setup common headers for authenticated requests"""
         self.auth_headers = {
             "Content-Type": "application/json",
-            "X-Webhook-Secret": WEBHOOK_SECRET
+            "X-Webhook-Secret": WEBHOOK_SECRET,
         }
 
     def test_health_check(self):
@@ -39,10 +40,12 @@ class TestWebhookService:
             "fileId": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
             "fileName": "Example Spreadsheet",
             "mimeType": "application/vnd.google-apps.spreadsheet",
-            "modifiedTime": "2025-09-04T12:00:00.000Z"
+            "modifiedTime": "2025-09-04T12:00:00.000Z",
         }
 
-        response = requests.post(f"{BASE_URL}/webhook/drive", json=test_data, headers=self.auth_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/drive", json=test_data, headers=self.auth_headers
+        )
 
         assert response.status_code == 200
         data = response.json()
@@ -62,10 +65,12 @@ class TestWebhookService:
             "type": "file_created",
             "fileId": "1NewFileId123",
             "fileName": "New Document.docx",
-            "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         }
 
-        response = requests.post(f"{BASE_URL}/webhook/drive", json=test_data, headers=self.auth_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/drive", json=test_data, headers=self.auth_headers
+        )
 
         assert response.status_code == 200
         data = response.json()
@@ -78,10 +83,12 @@ class TestWebhookService:
             "type": "folder_created",
             "folderId": "1AbCdEfGhIjKlMnOpQrStUvWxYz",
             "folderName": "New Project Folder",
-            "parentFolderId": "1ParentFolderIdHere"
+            "parentFolderId": "1ParentFolderIdHere",
         }
 
-        response = requests.post(f"{BASE_URL}/webhook/folder", json=test_data, headers=self.auth_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/folder", json=test_data, headers=self.auth_headers
+        )
 
         assert response.status_code == 200
         data = response.json()
@@ -102,10 +109,12 @@ class TestWebhookService:
             "folderId": "1AbCdEfGhIjKlMnOpQrStUvWxYz",
             "folderName": "Project Folder",
             "affectedFileId": "1FileInFolderIdHere",
-            "affectedFileName": "document.pdf"
+            "affectedFileName": "document.pdf",
         }
 
-        response = requests.post(f"{BASE_URL}/webhook/folder", json=test_data, headers=self.auth_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/folder", json=test_data, headers=self.auth_headers
+        )
 
         assert response.status_code == 200
         data = response.json()
@@ -118,16 +127,23 @@ class TestWebhookService:
         assert processed["affected_file"]["file_id"] == test_data["affectedFileId"]
         assert processed["affected_file"]["file_name"] == test_data["affectedFileName"]
 
-    @pytest.mark.parametrize("sync_type,expected_duration", [
-        ("full", "10-30 minutes"),
-        ("incremental", "1-5 minutes"),
-        ("specific", "30 seconds - 2 minutes")
-    ])
+    @pytest.mark.parametrize(
+        "sync_type,expected_duration",
+        [
+            ("full", "10-30 minutes"),
+            ("incremental", "1-5 minutes"),
+            ("specific", "30 seconds - 2 minutes"),
+        ],
+    )
     def test_sync_trigger_different_types(self, sync_type: str, expected_duration: str):
         """Test the sync trigger webhook endpoint with different sync types"""
         test_data = {"sync_type": sync_type}
 
-        response = requests.post(f"{BASE_URL}/webhook/sync-trigger", json=test_data, headers=self.auth_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/sync-trigger",
+            json=test_data,
+            headers=self.auth_headers,
+        )
 
         assert response.status_code == 200
         data = response.json()
@@ -138,7 +154,9 @@ class TestWebhookService:
 
     def test_sync_trigger_default_type(self):
         """Test sync trigger with default sync type (no payload)"""
-        response = requests.post(f"{BASE_URL}/webhook/sync-trigger", json={}, headers=self.auth_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/sync-trigger", json={}, headers=self.auth_headers
+        )
 
         assert response.status_code == 200
         data = response.json()
@@ -147,7 +165,9 @@ class TestWebhookService:
     def test_webhook_challenge(self):
         """Test the webhook challenge verification"""
         challenge_token = "test_challenge_abc123"
-        response = requests.get(f"{BASE_URL}/webhook/challenge?challenge={challenge_token}")
+        response = requests.get(
+            f"{BASE_URL}/webhook/challenge?challenge={challenge_token}"
+        )
 
         assert response.status_code == 200
         assert response.text == challenge_token
@@ -165,15 +185,17 @@ class TestWebhookService:
         test_data = {
             "type": "file_created",
             "fileId": "malicious_attempt",
-            "fileName": "malicious.pdf"
+            "fileName": "malicious.pdf",
         }
 
         invalid_headers = {
             "Content-Type": "application/json",
-            "X-Webhook-Secret": "wrong-secret"
+            "X-Webhook-Secret": "wrong-secret",
         }
 
-        response = requests.post(f"{BASE_URL}/webhook/drive", json=test_data, headers=invalid_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/drive", json=test_data, headers=invalid_headers
+        )
 
         assert response.status_code == 401
         data = response.json()
@@ -184,15 +206,17 @@ class TestWebhookService:
         test_data = {
             "type": "folder_created",
             "folderId": "malicious_folder",
-            "folderName": "Malicious Folder"
+            "folderName": "Malicious Folder",
         }
 
         invalid_headers = {
             "Content-Type": "application/json",
-            "X-Webhook-Secret": "wrong-secret"
+            "X-Webhook-Secret": "wrong-secret",
         }
 
-        response = requests.post(f"{BASE_URL}/webhook/folder", json=test_data, headers=invalid_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/folder", json=test_data, headers=invalid_headers
+        )
 
         assert response.status_code == 401
         data = response.json()
@@ -204,10 +228,12 @@ class TestWebhookService:
 
         invalid_headers = {
             "Content-Type": "application/json",
-            "X-Webhook-Secret": "wrong-secret"
+            "X-Webhook-Secret": "wrong-secret",
         }
 
-        response = requests.post(f"{BASE_URL}/webhook/sync-trigger", json=test_data, headers=invalid_headers)
+        response = requests.post(
+            f"{BASE_URL}/webhook/sync-trigger", json=test_data, headers=invalid_headers
+        )
 
         assert response.status_code == 401
         data = response.json()
@@ -219,7 +245,9 @@ class TestWebhookService:
 
         headers_without_auth = {"Content-Type": "application/json"}
 
-        response = requests.post(f"{BASE_URL}/webhook/drive", json=test_data, headers=headers_without_auth)
+        response = requests.post(
+            f"{BASE_URL}/webhook/drive", json=test_data, headers=headers_without_auth
+        )
 
         assert response.status_code == 401
         data = response.json()
@@ -231,7 +259,10 @@ class TestWebhookService:
         response = requests.post(
             f"{BASE_URL}/webhook/drive",
             data="invalid json",
-            headers={"Content-Type": "application/json", "X-Webhook-Secret": WEBHOOK_SECRET}
+            headers={
+                "Content-Type": "application/json",
+                "X-Webhook-Secret": WEBHOOK_SECRET,
+            },
         )
 
         # Flask returns 500 for malformed JSON, not 400
@@ -254,16 +285,18 @@ class TestServiceAvailability:
             response = requests.get(f"{BASE_URL}/", timeout=5)
             assert response.status_code == 200
         except requests.exceptions.ConnectionError:
-            pytest.fail("Service is not running. Please start the Flask server on http://localhost:8080")
+            pytest.fail(
+                "Service is not running. Please start the Flask server on http://localhost:8080"
+            )
 
-    @pytest.mark.parametrize("endpoint", [
-        "/",
-        "/webhook/challenge?challenge=test"
-    ])
+    @pytest.mark.parametrize("endpoint", ["/", "/webhook/challenge?challenge=test"])
     def test_get_endpoints_accessible(self, endpoint: str):
         """Test that GET endpoints are accessible"""
         response = requests.get(f"{BASE_URL}{endpoint}")
-        assert response.status_code in [200, 400]  # 400 is OK for some endpoints without proper params
+        assert response.status_code in [
+            200,
+            400,
+        ]  # 400 is OK for some endpoints without proper params
 
     @pytest.mark.auth
     def test_auth_setup_endpoint(self):
@@ -309,7 +342,9 @@ class TestServiceAvailability:
         assert response.status_code == 400
 
         # Test with invalid code (should fail gracefully)
-        response = requests.post(f"{BASE_URL}/auth/callback", json={"code": "invalid-code"})
+        response = requests.post(
+            f"{BASE_URL}/auth/callback", json={"code": "invalid-code"}
+        )
         assert response.status_code == 400
 
 
