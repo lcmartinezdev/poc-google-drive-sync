@@ -1,63 +1,100 @@
-# AI Coding Agent Instructions
+# Google Drive Sync Webhook Service - AI Coding Guide
 
-## Project Overview
-This is a proof-of-concept Python application for Google Drive synchronization. The project is in early development stage with minimal implementation.
+## Architecture Overview
 
-## Development Environment
+This is a **Flask-based webhook service** designed for Google Cloud Run deployment that handles Google Drive synchronization through webhook notifications. The service follows a **three-layer pattern**:
 
-### Package Management
-- **Tool**: `uv` (modern Python package manager)
-- **Python Version**: 3.13 (specified in `.python-version`)
-- **Key Commands**:
-  - `uv sync` - Install dependencies and create virtual environment
-  - `uv add <package>` - Add new dependencies
-  - `uv run python main.py` - Run the main application
-  - `uv run python -m pytest` - Run tests (when implemented)
+- **Entry Point**: `main.py` - Configures logging and starts the Flask app
+- **Application Layer**: `src/app.py` - Defines webhook routes with secret-based authentication
+- **Processing Layer**: `src/processors.py` - Contains business logic for handling Drive events (currently stub implementations)
 
-### Project Structure
-- `main.py` - Entry point with minimal hello world implementation
-- `pyproject.toml` - Project configuration and dependencies
-- `uv.lock` - Locked dependency versions for reproducible builds
-- `.python-version` - Python version specification for pyenv/uv
+## Key Patterns & Conventions
 
-## Current Dependencies
-- `requests>=2.32.5` - HTTP library (likely for Google Drive API calls)
+### Webhook Authentication Pattern
+All webhook endpoints require `X-Webhook-Secret` header validation:
+```python
+request_secret = request.headers.get('X-Webhook-Secret')
+if request_secret != WEBHOOK_SECRET:
+    return jsonify({'error': 'Unauthorized'}), 401
+```
 
-## Development Patterns
+### Response Structure Convention
+Successful responses follow this format:
+```python
+return jsonify({
+    'status': 'success',
+    'message': 'Operation completed',
+    'processed': result_data  # or other relevant data
+}), 200
+```
 
-### When Adding Google Drive Integration
-- Use `uv add google-api-python-client google-auth-httplib2 google-auth-oauthlib` for official Google APIs
-- Consider adding `python-dotenv` for environment variable management
-- Authentication credentials should be handled via environment variables, not committed to repo
+### Environment Configuration
+- Uses `python-dotenv` for local development
+- All config centralized in `src/config.py`
+- Default values provided for all environment variables
+- Google Drive API credentials prepared but not yet implemented
 
-### Code Organization Recommendations
-- Create `src/` directory for main application code
-- Add `tests/` directory for test files
-- Consider modules like:
-  - `src/auth.py` - Google OAuth authentication
-  - `src/drive_client.py` - Google Drive API wrapper
-  - `src/sync.py` - Synchronization logic
-  - `src/config.py` - Configuration management
+## Development Workflow
 
-### Common Workflow
-1. Use `uv add` to install new dependencies
-2. Run code with `uv run python main.py`
-3. Dependencies are automatically managed in `pyproject.toml` and `uv.lock`
+### Package Management with UV
+This project uses **UV instead of pip/poetry**:
+- `uv sync --extra dev` - Install dependencies
+- `uv run python main.py` - Run the service
+- `uv run python -m pytest tests/` - Run tests
 
-## Key Considerations
-- Project uses Python 3.13 features - ensure compatibility when adding dependencies
-- The `.venv` directory is gitignored - virtual environment is managed by uv
-- No testing framework configured yet - consider adding pytest when implementing tests
-- README.md is currently empty and should be populated as features are developed
+### Testing Pattern
+Tests are integration-style using real HTTP requests:
+- Service must be running on localhost:8080
+- Tests in `tests/test_webhooks.py` use pytest with class-based organization
+- Custom markers: `@pytest.mark.webhook`, `@pytest.mark.auth`, etc.
 
-## Environment Setup for New Contributors
+### Deployment Targets
+- **Local**: Direct Python execution via `main.py`
+- **Production**: Gunicorn WSGI server in Docker container
+- **Cloud Run**: Multi-stage build with `python:3.13-slim` base
+
+## Critical Integration Points
+
+### Google Drive Webhook Payloads
+Expected payload structures are documented in processors but not fully implemented:
+- File changes: `type`, `fileId`, `fileName`, `mimeType`, `modifiedTime`
+- Folder changes: `folderId`, `folderName`, `parentFolderId`, `affectedFileId`
+- Sync triggers: `sync_type` (full|incremental|specific)
+
+### Cloud Platform Integration
+- **Cloud Run**: Uses PORT environment variable (default 8080)
+- **Container**: Non-root user execution for security
+- **GCP Deployment**: Ready for `gcloud builds submit` workflow
+
+## Current Implementation Status
+
+⚠️ **This is a POC** - Core Google Drive API integration is not implemented:
+- Processors return mock data with `status: 'queued'`
+- Actual sync operations are TODO comments
+- Authentication with Google Drive API is prepared but not connected
+
+## Adding New Features
+
+1. **New Webhook Endpoints**: Add to `src/app.py` with authentication pattern
+2. **Processing Logic**: Implement in `src/processors.py` with proper error handling
+3. **Configuration**: Add environment variables to `src/config.py`
+4. **Tests**: Follow integration test pattern in `tests/test_webhooks.py`
+
+## Essential Commands
+
 ```bash
-# Ensure uv is installed
-curl -LsSf https://astral.sh/uv/install.sh | sh
+# Development setup
+uv sync --extra dev
 
-# Clone and setup
-git clone <repo>
-cd poc-google-drive-sync
-uv sync  # Creates .venv and installs dependencies
-uv run python main.py  # Run the application
+# Run service locally
+uv run python main.py
+
+# Run tests (requires service running)
+uv run python -m pytest tests/ -v
+
+# Production build
+docker build -t google-drive-sync-webhook .
+
+# Deploy to GCP (requires PROJECT_ID env var)
+make deploy-gcp
 ```
