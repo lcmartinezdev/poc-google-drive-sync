@@ -44,6 +44,47 @@ def setup_watch():
         return jsonify({"error": "Failed to set up webhook watch"}), 500
 
 
+@drive_bp.route("/setup-file-watch", methods=["POST"])
+def setup_file_watch():
+    """Set up Google Drive webhook watch for a specific file (includes content changes)"""
+    try:
+        if not drive_service.is_authenticated():
+            return jsonify(
+                {
+                    "error": "Not authenticated with Google Drive",
+                    "auth_url": "/auth/setup",
+                }
+            ), 401
+
+        data = request.get_json() or {}
+        file_id = data.get("file_id")
+
+        if not file_id:
+            return jsonify(
+                {
+                    "error": "file_id is required",
+                    "example": {"file_id": "your-file-id-here"}
+                }
+            ), 400
+
+        result = drive_service.create_file_watch(file_id)
+        if result:
+            return jsonify(
+                {
+                    "status": "success",
+                    "message": f"File watch created successfully for {file_id}",
+                    "watch_info": result,
+                    "note": "This watch will notify on content changes, renames, moves, and deletions"
+                }
+            ), 200
+        else:
+            return jsonify({"error": "Failed to create file watch"}), 500
+
+    except Exception as e:
+        logger.error(f"Error setting up file watch: {e}")
+        return jsonify({"error": "Failed to set up file watch"}), 500
+
+
 @drive_bp.route("/file/<file_id>", methods=["GET"])
 def get_file_info(file_id):
     """Get information about a specific Drive file"""
@@ -132,4 +173,52 @@ def list_folders():
 
     except Exception as e:
         logger.error(f"Error listing folders: {e}")
-        return jsonify({"error": "Failed to list folders"}), 500
+        return jsonify({'error': 'Failed to list folders'}), 500
+
+
+@drive_bp.route('/folder/<folder_id>/files', methods=['GET'])
+def list_folder_files(folder_id):
+    """List files in a specific folder to help find file IDs for watching"""
+    try:
+        if not drive_service.is_authenticated():
+            return jsonify({'error': 'Not authenticated with Google Drive'}), 401
+
+        # Get files in the folder using Google Drive API
+        if not drive_service.service:
+            return jsonify({'error': 'Drive service not initialized'}), 500
+
+        try:
+            # Query for files in the specific folder
+            query = f"'{folder_id}' in parents and trashed=false"
+
+            results = drive_service.service.files().list(
+                q=query,
+                pageSize=20,
+                fields='files(id,name,mimeType,size,modifiedTime,owners)'
+            ).execute()
+
+            files = []
+            for item in results.get('files', []):
+                files.append({
+                    'id': item['id'],
+                    'name': item['name'],
+                    'mimeType': item['mimeType'],
+                    'size': item.get('size', 'N/A'),
+                    'modifiedTime': item.get('modifiedTime'),
+                    'owners': [owner.get('emailAddress') for owner in item.get('owners', [])]
+                })
+
+            return jsonify({
+                'status': 'success',
+                'folder_id': folder_id,
+                'files': files,
+                'message': f'Found {len(files)} files in folder'
+            }), 200
+
+        except Exception as api_error:
+            logger.error(f"Google Drive API error: {api_error}")
+            return jsonify({'error': f'Failed to list files: {str(api_error)}'}), 500
+
+    except Exception as e:
+        logger.error(f"Error listing folder files: {e}")
+        return jsonify({'error': 'Failed to list folder files'}), 500

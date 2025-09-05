@@ -179,6 +179,47 @@ class GoogleDriveService:
             logger.error(f"Error creating webhook watch: {e}")
             return None
 
+    def create_file_watch(self, file_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Create a webhook watch for a specific file (including content changes)
+
+        Args:
+            file_id (str): The ID of the file to watch
+
+        Returns:
+            dict: Watch information if successful, None otherwise
+        """
+        if not self.is_authenticated():
+            logger.error("Not authenticated with Google Drive")
+            return None
+
+        try:
+            # Create watch request for specific file
+            watch_request = {
+                "id": f"file-watch-{hash(file_id)}",  # Unique channel ID for this file
+                "type": "web_hook",
+                "address": f"{WEBHOOK_ENDPOINT}",
+                "token": "optional-verification-token",
+                "expiration": None,
+            }
+
+            # Watch specific file - this will notify on content changes too!
+            result = (
+                self.service.files()
+                .watch(fileId=file_id, body=watch_request)
+                .execute()
+            )
+
+            logger.info(f"File watch created for {file_id}: {result}")
+            return result
+
+        except HttpError as e:
+            logger.error(f"HTTP error creating file watch for {file_id}: {e}")
+            return None
+        except Exception as e:
+            logger.error(f"Error creating file watch for {file_id}: {e}")
+            return None
+
     def _get_start_page_token(self) -> str:
         """Get the current start page token for changes"""
         try:

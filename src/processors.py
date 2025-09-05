@@ -96,6 +96,18 @@ def process_drive_change(webhook_data):
         elif resource_state == "not_exists":
             change_type = "file_deleted"
 
+        # Generate the file URL based on mime type
+        file_url = None
+        mime_type = file_info.get("mimeType")
+
+        if mime_type:
+            if "google-apps" in mime_type:
+                # Google Workspace files (Docs, Sheets, Slides, etc.)
+                file_url = f"https://drive.google.com/open?id={file_id}"
+            else:
+                # Regular files
+                file_url = f"https://drive.google.com/file/d/{file_id}/view"
+
         logger.info(
             f"Successfully processed file change: {file_info.get('name')} ({file_id})"
         )
@@ -110,6 +122,7 @@ def process_drive_change(webhook_data):
             "change_type": change_type,
             "file_id": file_id,
             "file_name": file_info.get("name"),
+            "file_url": file_url,
             "file_size": file_info.get("size"),
             "mime_type": file_info.get("mimeType"),
             "modified_time": file_info.get("modifiedTime"),
@@ -217,15 +230,32 @@ def process_folder_change(webhook_data):
                 if change.get("file") and folder_id in change.get("file", {}).get(
                     "parents", []
                 ):
+                    file_id = change["fileId"]
+                    file_data = change.get("file", {})
+                    mime_type = file_data.get("mimeType")
+
+                    # Generate file URL
+                    file_url = None
+                    if mime_type:
+                        if "google-apps" in mime_type:
+                            file_url = f"https://drive.google.com/open?id={file_id}"
+                        else:
+                            file_url = f"https://drive.google.com/file/d/{file_id}/view"
+
                     recent_changes.append(
                         {
-                            "file_id": change["fileId"],
-                            "file_name": change.get("file", {}).get("name"),
+                            "file_id": file_id,
+                            "file_name": file_data.get("name"),
+                            "file_url": file_url,
+                            "mime_type": mime_type,
                             "change_type": "removed"
                             if change.get("removed")
                             else "modified",
                         }
                     )
+
+        # Generate folder URL
+        folder_url = f"https://drive.google.com/drive/folders/{folder_id}"
 
         logger.info(
             f"Successfully processed folder change: {folder_info.get('name')} ({folder_id})"
@@ -243,6 +273,7 @@ def process_folder_change(webhook_data):
             "change_type": "folder_modified",
             "folder_id": folder_id,
             "folder_name": folder_info.get("name"),
+            "folder_url": folder_url,
             "recent_changes": recent_changes,
             "resource_id": resource_id,
             "channel_id": channel_id,
